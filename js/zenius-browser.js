@@ -1736,7 +1736,7 @@ class ZeniusBrowserElement extends HTMLElement {
       return;
     }
 
-    let html = '<button type="button" class="breadcrumb-item" data-path="">🏠 Home</button>';
+    let html = '<button type="button" class="breadcrumb-item" data-path="">Home</button>';
 
     if (this.currentPath.startsWith('categoryid=')) {
       html += `<span class="breadcrumb-separator">/</span><button type="button" class="breadcrumb-item" data-path="${
