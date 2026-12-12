@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="./" />
+    <!-- Reloading during play should return to the music selector, not restore
+         the direct-song ready dialog from the URL. -->
+    <script>
+      (function () {
+        var marker = 'stepmania.reload-from-game.v1';
+        var navigation = performance.getEntriesByType('navigation')[0];
+        var isReload = navigation
+          ? navigation.type === 'reload'
+          : performance.navigation && performance.navigation.type === 1;
+        var reloadedFromGame = false;
+        try {
+          reloadedFromGame = isReload && sessionStorage.getItem(marker) === '1';
+          sessionStorage.removeItem(marker);
+        } catch (e) {}
+
+        if (reloadedFromGame) {
+          try {
+            var url = new URL(location.href);
+            ['zenius', 'local', 'difficulty', 'autoplay'].forEach(function (key) {
+              url.searchParams.delete(key);
+            });
+            history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+          } catch (e) {}
+        }
+
+        window.addEventListener('pagehide', function () {
+          try {
+            if (document.body && document.body.classList.contains('is-playing')) {
+              sessionStorage.setItem(marker, '1');
+            } else {
+              sessionStorage.removeItem(marker);
+            }
+          } catch (e) {}
+        });
+      })();
+    </script>
+    <!-- COI reloads once so AVI conversion can use SharedArrayBuffer.
+         The song menu is plain HTML and does not wait on that. -->
+    <script src="./coi-serviceworker.js"></script>
+    <!-- A zenius= link starts the chart download before Tailwind and the
+         play engine. js/zeniusEntry.js takes this head start once and hands it
+         to fetchZeniusSimfile; nothing else reads it. -->
+    <script>
+      (function () {
+        var zenius;
+        try {
+          zenius = new URLSearchParams(location.search).get('zenius');
+        } catch (e) {
+          return;
+        }
+        if (!zenius) return;
+        var id;
+        try {
+          id = new URL(zenius).searchParams.get('simfileid');
+        } catch (e) {
+          return;
+        }
+        if (!id) return;
+        [
+          'js/zeniusEntry.js?v=song-download-progress-20261212-1',
+          'js/loading-overlay.js?v=tomato-combo-digits-20261126-1',
+          'js/songLoader.js?v=song-download-progress-20261212-1',
+          'js/simfileParser.js'
+        ].forEach(function (href) {
+          var preload = document.createElement('link');
+          preload.rel = 'modulepreload';
+          preload.href = href;
+          document.head.appendChild(preload);
+        });
+        import('./js/zeniusEntry.js?v=song-download-progress-20261212-1')
+          .then(function (mod) {
+            return mod.primeZeniusChart(undefined, undefined, { showReadyPanel: false });
+          })
+          .catch(function () {});
+        var pageUrl =
+          'https://zenius-i-vanisher.com/v5.2/viewsimfile.php?simfileid=' + encodeURIComponent(id);
+        var proxy = 'https://proxy.cors.dev/?url=';
+        window.__zeniusPagePrefetch = {
+          id: id,
+          promise: fetch(proxy + encodeURIComponent(pageUrl))
+            .then(function (response) {
+              if (!response.ok) throw new Error(String(response.status));
+              return response.text();
+            })
+            .then(function (html) {
+              var match = html.match(/href="([^"]*\.(?:ssc|sma|sm))"/i);
+              var chartUrl = null;
+              if (match) {
+                try {
+                  chartUrl = new URL(
+                    match[1].replace(/&amp;/g, '&'),
+                    'https://zenius-i-vanisher.com/v5.2/'
+                  ).href;
+                } catch (e) {
+                  chartUrl = null;
+                }
+              }
+              var chartText = chartUrl
+                ? fetch(proxy + encodeURIComponent(chartUrl))
+                    .then(function (response) {
+                      if (!response.ok) throw new Error(String(response.status));
+                      return response.text();
+                    })
+                    .catch(function () {
+                      return null;
+                    })
+                : Promise.resolve(null);
+              return { html: html, chartUrl: chartUrl, chartText: chartText };
+            })
+        };
+      })();
+    </script>
+
+    <link
+      rel="icon"
+      id="site-favicon"
+      type="image/png"
+      sizes="256x256"
+      href="./img/stepmania-w-favicon.png?v=stepmania-w-favicon-20261125-1"
+    />
+
+    <title>StepMania W — Juego de ritmo en el navegador</title>
+    <link rel="canonical" href="https://pegapaan.github.io/stepmania-w/" />
+
+    <!-- Enhanced SEO Meta Tags -->
+    <meta
+      name="description"
+      content="Play StepMania online — free dance rhythm game in your browser. A browser-based StepMania / Dance Dance Revolution alternative to stepmaniaonline.net. Hit the arrows to the beat, mobile and gamepad controls, no ads."
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="language" content="English" />
+    <meta name="theme-color" content="#FAFAFA" />
+    <meta
+      name="keywords"
+      content="StepMania, StepMania online, stepmaniaonline, DDR, Dance Dance Revolution, dance game, rhythm game, music game, beat game, arrow keys, dance steps, browser, online game, ad-free, no ads, free game"
+    />
+
+    <!-- Open Graph Meta Tags -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://pegapaan.github.io/stepmania-w/" />
+    <meta property="og:site_name" content="StepMania W" />
+    <meta property="og:title" content="StepMania W — Juego de ritmo en el navegador" />
+    <meta
+      property="og:description"
+      content="Experience the thrill of dance rhythm gaming! Hit arrows to the beat, master challenging songs, and compete for high scores in this browser-based StepMania clone. Free, no ads."
+    />
+    <meta property="og:image" content="https://pegapaan.github.io/stepmania-w/stepmania-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="StepMania dance rhythm game interface" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter Card Meta Tags -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="StepMania W — Juego de ritmo en el navegador"
+    />
+    <meta
+      name="twitter:description"
+      content="Experience the thrill of dance rhythm gaming! Hit arrows to the beat and compete for high scores in this browser-based StepMania clone. Free, no ads."
+    />
+    <meta name="twitter:image" content="https://pegapaan.github.io/stepmania-w/stepmania-preview.png" />
+
+    <link
+      href="css/screen.css?v=game-song-artwork-panel-20261212-1"
+      media="all"
+      rel="stylesheet"
+      type="text/css"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+      
+      {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": [
+        "SoftwareApplication",
+        "VideoGame"
+      ],
+      "name": "StepMania W",
+      "url": "https://pegapaan.github.io/stepmania-w/",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Web Browser",
+      "description": "Browser-based dance rhythm game inspired by StepMania and Dance Dance Revolution. Hit arrow keys to the beat, master challenging songs, and compete for high scores.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "featureList": [
+        "Dance rhythm gameplay",
+        "Multiple difficulty levels",
+        "Score tracking and statistics",
+        "Mobile-friendly controls",
+        "Keyboard and gamepad support",
+        "Song library browser"
+      ],
+      "genre": "Rhythm Game",
+      "gamePlatform": "Web Browser",
+      "keywords": "StepMania, dance game, rhythm game, DDR, music game",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How do I add my own songs?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Open the built-in Zenius song browser from the home screen and paste or click a simfile link from zenius-i-vanisher.com. The .sm chart and audio are fetched through a CORS proxy, parsed in the browser, and played. Recent plays and favorites are remembered in localStorage; the chart itself is re-fetched on the next visit."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is a .sm file?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "StepMania's chart format. A .sm file describes the arrows for one song across multiple difficulties and references an audio file plus optional banner/background images. This browser version reads the .sm format used by desktop StepMania and ITGmania."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does this work with a dance pad?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes — any USB or Bluetooth dance pad that emulates a keyboard/gamepad works. Map the pad's four arrows to the four lanes through your OS or pad firmware, or via the in-game key remap screen."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Do I need to install anything?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. StepMania runs entirely in the browser as static HTML/JS. No plugins, no install, no signup."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I play offline?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The game page itself can be cached by the browser, but songs from the Zenius library are fetched per play, so browsing or replaying those needs a connection."
+          }
+        }
+      ]
+    }
+  ]
+}
+    
+    </script>
+
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    />
+    <link rel="stylesheet" href="css/theme-tokens.css" />
+    <!-- The Play CDN's compiler was a multi-second main-thread task on
+         this page, which is the phone INP. stepmania-utilities.css is
+         that compile (Tailwind 3.4.16, StepMania colors and arrow tints). It
+         stays last, where the CDN injected its styles: preflight's
+         [hidden] has to win ties such as .sm-home { display: flex }. -->
+    <link rel="stylesheet" href="stepmania-utilities.css" />
+  </head>
+  <!-- Body uses flex-col so the main container can claim the leftover
+       viewport height with `flex-1` instead of a magic `calc(100vh - 80px)`
+       that drifts whenever the responsive H1 changes size. -->
+  <body class="bg-surface-0 h-screen overflow-hidden flex flex-col">
+    <script>
+      // The score panel leaves the stage only under body.mobile. That class
+      // used to be set when the play engine booted; the home screen no longer
+      // loads the engine, so a phone painted the panel in the flow and the
+      // song menu was crushed under it. Same check as stepmania.js isMobile().
+      (function () {
+        function mobile() {
+          return (
+            window.innerWidth <= 768 || 'ontouchstart' in window || navigator.maxTouchPoints > 0
+          );
+        }
+        function sync() {
+          document.body.classList.toggle('mobile', mobile());
+        }
+        sync();
+        window.addEventListener('resize', sync);
+      })();
+    </script>
+    <div id="music-selection-background" aria-hidden="true">
+      <video
+        id="music-selection-background-video"
+        src="./img/music-selection-ping-pong.mp4?v=music-selection-video-20261124-1"
+        muted
+        playsinline
+        loop
+        preload="none"
+        tabindex="-1"
+      ></video>
+    </div>
+    <script>
+      (function () {
+        var video = document.getElementById('music-selection-background-video');
+        if (!video) return;
+        function syncPlayback() {
+          var shouldPlay =
+            (document.body.classList.contains('song-selector-open') ||
+              document.body.classList.contains('game-over-open')) &&
+            !document.hidden;
+          if (shouldPlay) {
+            if (video.paused) {
+              var playback = video.play();
+              if (playback && typeof playback.catch === 'function') playback.catch(function () {});
+            }
+          } else if (!video.paused) {
+            video.pause();
+          }
+        }
+        new MutationObserver(syncPlayback).observe(document.body, {
+          attributes: true,
+          attributeFilter: ['class']
+        });
+        document.addEventListener('visibilitychange', syncPlayback);
+        syncPlayback();
+      })();
+    </script>
+    <!-- One-row top bar: the stage gets the height a stacked header used to take. -->
+    <header class="sm-topbar">
+      <div class="sm-brand">
+        <h1 class="sm-title">
+          <img
+            id="sm-brand-logo"
+            class="sm-logo"
+            src="./img/stepmania-logo.png?v=stepmania-logo-bpm-20261124-1"
+            alt="StepMania"
+          />
+        </h1>
+      </div>
+      <div class="sm-toolbar">
+        <button
+          id="back-to-music-btn"
+          class="restart-btn back-to-music-btn"
+          title="Back to song selection"
+          aria-label="Back to song selection"
+          type="button"
+        >
+          <span class="restart-icon-only" aria-hidden="true">♫</span>
+          <span class="restart-text-label">Songs</span>
+        </button>
+
+        <!-- Main Difficulty Selector -->
+        <difficulty-selector id="main-difficulty-selector"></difficulty-selector>
+
+        <div
+          id="selected-song-player"
+          class="selected-song-player toolbar-song-player"
+          role="group"
+          aria-label="Vista previa de la canción"
+          hidden
+        >
+          <button
+            type="button"
+            id="selected-song-preview-toggle"
+            class="selected-song-player-button selected-song-preview-toggle"
+            aria-label="Reproducir vista previa"
+            aria-pressed="false"
+          >
+            <span id="selected-song-preview-icon" aria-hidden="true">▶</span>
+          </button>
+          <span id="selected-song-current-time" class="selected-song-player-time">00:00</span>
+          <input
+            id="selected-song-seek"
+            class="selected-song-player-range selected-song-seek"
+            type="range"
+            min="0"
+            max="1000"
+            step="1"
+            value="0"
+            aria-label="Posición de la vista previa"
+          />
+          <span id="selected-song-player-duration" class="selected-song-player-time">--:--</span>
+          <button
+            type="button"
+            id="selected-song-mute"
+            class="selected-song-player-button selected-song-mute"
+            aria-label="Silenciar vista previa"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 10v4h3l5 4V6l-5 4H4Z" />
+              <path
+                class="selected-song-volume-wave"
+                d="M16 9a5 5 0 0 1 0 6m2.5-8.5a8.5 8.5 0 0 1 0 11"
+              />
+              <path class="selected-song-volume-muted" d="m16 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <input
+            id="selected-song-volume"
+            class="selected-song-player-range selected-song-volume"
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value="1"
+            aria-label="Volumen de la vista previa"
+          />
+        </div>
+
+        <time id="toolbar-clock" class="toolbar-clock" aria-label="Hora local">
+          <span id="toolbar-clock-text"></span>
+        </time>
+
+        <label class="language-selector" title="Idioma">
+          <select id="language-selector" aria-label="Idioma">
+            <option value="es" lang="es" selected>🇪🇸 Español</option>
+            <option value="en" lang="en">🇬🇧 English</option>
+            <option value="ja" lang="ja">🇯🇵 日本語</option>
+          </select>
+          <span id="language-selector-display" class="language-selector-display" aria-hidden="true">
+            🇪🇸 ESP
+          </span>
+          <span class="language-selector-chevron" aria-hidden="true">⌄</span>
+        </label>
+
+        <button
+          id="settings-btn"
+          class="restart-btn"
+          title="Configurar teclas y desplazamiento"
+          aria-label="Configurar teclas y desplazamiento"
+          aria-haspopup="dialog"
+          aria-controls="settings-sheet"
+          type="button"
+        >
+          <span class="restart-icon-only">⌨️</span>
+          <span class="restart-text-label">Teclas</span>
+        </button>
+        <button
+          id="page-fullscreen-btn"
+          class="restart-btn page-fullscreen-btn"
+          type="button"
+          title="Enter fullscreen"
+          aria-label="Enter fullscreen"
+          aria-pressed="false"
+        >
+          <span id="page-fullscreen-icon" aria-hidden="true">⛶</span>
+        </button>
+
+        <!-- Gamepad Status Indicator -->
+        <div
+          id="gamepad-status"
+          class="hidden bg-success/20 backdrop-blur-sm rounded-lg p-2 border border-success/30"
+        >
+          <div class="flex items-center gap-2">
+            <div class="w-2 h-2 bg-success rounded-full animate-pulse"></div>
+            <span class="text-xs text-success font-medium">Gamepad Connected</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main game container uses a fixed viewport layout. `lg:items-stretch`
+         keeps the song information panel aligned with the play area. -->
+    <div
+      class="flex flex-col lg:flex-row items-center lg:items-stretch lg:justify-center gap-3 px-4 w-full mx-auto main-game-container flex-1 min-h-0"
+      style="overflow: hidden"
+    >
+      <!-- Game Area. `min-h-0` so the inner column can shrink below
+           content size, letting the flex-1 canvas container actually take
+           leftover space instead of overflowing. -->
+      <div
+        class="flex flex-col items-center justify-between w-full max-w-4xl lg:max-w-none lg:flex-1 h-full min-h-0 overflow-hidden"
+      >
+        <!-- Game Canvas Container. `flex-1` absorbs leftover column space;
+             CSS `#sm-micro` min-height reserves a stable paint box (CLS). -->
+        <div
+          id="sm-micro"
+          class="relative rounded-2xl md:rounded-3xl p-2 md:p-3 shadow-2xl overflow-hidden touch-manipulation flex-1"
+        >
+          <zenius-browser inline></zenius-browser>
+          <div id="sm-home" class="sm-home" hidden>
+            <h3 class="sm-home-title">Pick a song</h3>
+            <p id="sm-boot-error" class="sm-boot-error" role="alert" hidden></p>
+<div class="sm-home-actions">
+              <button type="button" id="sm-home-browse" class="sm-home-browse" data-initial-focus>
+                Browse songs
+              </button>
+            </div>
+            <div class="sm-home-lists">
+              <section class="sm-home-section">
+                <h4 class="sm-home-heading">Recent</h4>
+                <div id="sm-home-recent" class="sm-home-chips"></div>
+              </section>
+              <section class="sm-home-section">
+                <h4 class="sm-home-heading">Saved</h4>
+                <div id="sm-home-saved" class="sm-home-chips"></div>
+              </section>
+            </div>
+            <p class="sm-home-quiet">
+              <a href="./songs/">Top charts</a>
+              <button type="button" id="sm-home-open-pack">Open a pack</button>
+            </p>
+            <input
+              id="sm-home-pack-input"
+              type="file"
+              accept=".zip,.smzip,.sm,.ssc,application/zip"
+              hidden
+            />
+          </div>
+          <div
+            id="video-background-container"
+            class="absolute inset-0 rounded-2xl md:rounded-3xl overflow-hidden pointer-events-none"
+            style="z-index: -1"
+          >
+            <video
+              id="background-video"
+              class="w-full h-full object-cover opacity-0 transition-opacity duration-500"
+              muted
+              loop
+              playsinline
+              preload="metadata"
+            >
+              Your browser does not support the video tag.
+            </video>
+          </div>
+          <div id="milkdrop-background-dim" aria-hidden="true"></div>
+          <div id="game-fps" class="game-fps" aria-hidden="true">FPS --</div>
+          <!-- Video Conversion Status Indicator -->
+          <div
+            id="video-conversion-status"
+            class="hidden absolute top-2 left-2 px-3 py-1.5 rounded-lg text-sm font-medium z-10 transition-all duration-300"
+            style="background: var(--scrim-strong); backdrop-filter: blur(4px)"
+          >
+            <span id="video-status-text">🎬 Converting video...</span>
+          </div>
+          <!-- Alert Messages -->
+          <div id="alert" class="hidden fixed top-4 left-1/2 transform -translate-x-1/2 z-50">
+            <div class="bg-danger text-text-on-accent px-6 py-3 rounded-lg shadow-lg">
+              <a
+                id="alert-message"
+                href="http://www.stepmania.com/wiki/StepMania_Micro"
+                class="hover:underline"
+                aria-label="StepMania Micro"
+              ></a>
+            </div>
+          </div>
+
+          <!-- Fullscreen Toggle Button (shows on hover) -->
+          <button
+            id="fullscreen-toggle"
+            class="fullscreen-toggle-btn"
+            title="Toggle Fullscreen (F)"
+          >
+            <span class="fullscreen-icon">⛶</span>
+            <span class="exit-fullscreen-icon" style="display: none">✕</span>
+          </button>
+
+          <!-- Stage HUD: shown whenever the stage has room beside the lanes,
+               and always in fullscreen. -->
+          <section id="fullscreen-score" class="fullscreen-score-overlay" aria-hidden="true">
+            <header class="fs-song-heading">
+              <strong id="fs-song-title">—</strong>
+              <span id="fs-song-artist"></span>
+            </header>
+            <div class="fs-score-summary">
+              <div class="fs-score-percent" id="fs-score-percent">0.00%</div>
+              <div class="fs-score-stats">
+                <div class="fs-stat">
+                  <span class="fs-stat-label">Combo</span>
+                  <span class="fs-stat-value" id="fs-combo">0</span>
+                </div>
+                <div class="fs-stat">
+                  <span class="fs-stat-label">Score</span>
+                  <span class="fs-stat-value" id="fs-score">0</span>
+                </div>
+              </div>
+            </div>
+            <div class="fs-meter-row fs-life-row">
+              <span class="fs-meter-label">Vida</span>
+              <div class="fs-meter-track" aria-hidden="true">
+                <span id="fs-life-fill" class="fs-meter-fill"></span>
+              </div>
+            </div>
+            <div class="fs-song-progress" id="fs-song-progress" data-difficulty="unknown">
+              <span id="fs-progress-fill" class="fs-progress-fill"></span>
+              <div class="fs-progress-details">
+                <span id="fs-difficulty-name" class="fs-difficulty-name">Dificultad</span>
+                <span class="fs-difficulty-level">
+                  <small>Nivel</small>
+                  <strong id="fs-difficulty-level">—</strong>
+                </span>
+                <span class="fs-difficulty-kanji" aria-hidden="true"></span>
+              </div>
+            </div>
+          </section>
+
+          <figure id="game-song-artwork-panel" class="game-song-artwork-panel" hidden>
+            <img
+              id="game-song-artwork-blur"
+              class="game-song-artwork-blur"
+              alt=""
+              aria-hidden="true"
+            />
+            <img id="game-song-artwork-image" class="game-song-artwork-image" alt="" />
+          </figure>
+
+          <div class="sm-speed sm-speed-stage" role="group" aria-label="Scroll speed">
+            <span class="sm-speed-label">Speed</span>
+            <button type="button" data-speed-step="down" title="Slower ([)" aria-label="Slower">
+              −
+            </button>
+            <output class="sm-speed-value" data-speed-value>x2.0</output>
+            <button type="button" data-speed-step="up" title="Faster (])" aria-label="Faster">
+              +
+            </button>
+          </div>
+
+          <!-- Fullscreen Exit Button (top left, only visible in fullscreen) -->
+          <button
+            id="fullscreen-exit-btn"
+            class="fullscreen-exit-button"
+            title="Exit Fullscreen (ESC or F)"
+          >
+            ✕
+          </button>
+
+          <!-- Fullscreen Step Buttons (only visible in fullscreen) -->
+          <div id="fullscreen-controls" class="fullscreen-only-controls">
+            <div class="fullscreen-step-buttons">
+              <step-button direction="left" color="red" id="fs-button0"></step-button>
+              <step-button direction="down" color="blue" id="fs-button1"></step-button>
+              <step-button direction="up" color="green" id="fs-button2"></step-button>
+              <step-button direction="right" color="yellow" id="fs-button3"></step-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step Buttons Container - Below Canvas -->
+        <div class="w-full flex justify-center pt-2 pb-8 step-button-container flex-shrink-0">
+          <div class="relative w-80 h-20 p-4">
+            <!-- Horizontal row layout for buttons -->
+            <div class="flex justify-between items-center h-full">
+              <!-- Left Button -->
+              <step-button direction="left" color="red" id="button0"></step-button>
+
+              <!-- Down Button -->
+              <step-button direction="down" color="blue" id="button1"></step-button>
+
+              <!-- Up Button -->
+              <step-button direction="up" color="green" id="button2"></step-button>
+
+              <!-- Right Button -->
+              <step-button direction="right" color="yellow" id="button3"></step-button>
+            </div>
+
+            <div class="sm-controls-footer">
+              <span class="sm-hint-text">Click or use WASD/Arrow keys</span>
+              <div class="sm-speed" role="group" aria-label="Scroll speed">
+                <button type="button" data-speed-step="down" title="Slower ([)" aria-label="Slower">
+                  −
+                </button>
+                <output class="sm-speed-value" data-speed-value>x2.0</output>
+                <button type="button" data-speed-step="up" title="Faster (])" aria-label="Faster">
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Audio Controls - Below Step Buttons -->
+        <div class="w-full max-w-lg pb-2 audio-controls-container flex-shrink-0 mt-2">
+          <audio
+            id="audio_with_controls"
+            controls
+            class="w-full rounded-lg bg-surface-0/50 backdrop-blur-lg"
+            autobuffer
+          ></audio>
+        </div>
+      </div>
+
+      <!-- Selected song information and gameplay score. -->
+      <aside
+        class="score-panel song-info-panel w-full lg:w-80 xl:w-96 lg:flex-shrink-0 bg-surface-0/30 backdrop-blur-lg rounded-2xl p-4 md:p-6 border border-hairline-accent lg:min-h-0"
+        role="region"
+        aria-label="Selected song information"
+      >
+        <section id="selected-song-panel" class="selected-song-panel" aria-live="polite">
+          <div id="selected-song-empty" class="selected-song-empty">
+            <span class="selected-song-empty-icon" aria-hidden="true">♫</span>
+            <h2>Elige una canción</h2>
+            <p>
+              Su información y dificultades aparecerán aquí. El reproductor estará junto al reloj.
+            </p>
+          </div>
+          <div id="selected-song-content" hidden>
+            <div class="selected-song-heading">
+              <div class="selected-song-background-wrap">
+                <img id="selected-song-background" alt="" hidden />
+                <span id="selected-song-background-placeholder" aria-hidden="true">♫</span>
+              </div>
+              <div class="selected-song-metadata" aria-label="Datos de la canción">
+                <div class="selected-song-duration-badge">
+                  <span>Duración</span>
+                  <strong id="selected-song-duration">--:--</strong>
+                </div>
+                <div class="selected-song-bpm-badge">
+                  <span>BPM</span>
+                  <strong id="selected-song-bpm">—</strong>
+                </div>
+              </div>
+              <div class="selected-song-title-wrap">
+                <div class="selected-song-title-copy">
+                  <h2 id="selected-song-title">—</h2>
+                  <p id="selected-song-artist">—</p>
+                </div>
+                <div
+                  id="selected-song-grade"
+                  class="selected-song-grade"
+                  role="img"
+                  aria-live="polite"
+                  hidden
+                >
+                  <span class="grade-sprite selected-song-grade-icon" aria-hidden="true"></span>
+                  <span class="selected-song-grade-meta">
+                    <span class="selected-song-grade-percent"></span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <section
+              class="selected-song-section"
+              aria-labelledby="selected-song-difficulties-title"
+            >
+              <div class="selected-song-difficulty-row">
+                <div id="selected-song-difficulty-picker" class="selected-song-difficulty-picker">
+                  <div class="song-info-section-heading">
+                    <h3 id="selected-song-difficulties-title">Dificultades</h3>
+                  </div>
+                  <div id="selected-song-difficulties" class="selected-song-difficulties"></div>
+                </div>
+                <button
+                  id="play-options-btn"
+                  class="restart-btn play-options-trigger"
+                  type="button"
+                  title="Opciones de juego"
+                  aria-label="Opciones de juego"
+                  aria-haspopup="dialog"
+                  aria-controls="play-options-dialog"
+                >
+                  <span aria-hidden="true">⚙</span>
+                </button>
+              </div>
+            </section>
+
+            <p id="selected-song-status" class="selected-song-status" role="status" hidden></p>
+            <section class="selected-play-options" aria-label="Opciones aplicadas">
+              <div
+                id="selected-play-options-list"
+                class="selected-play-options-list"
+                role="list"
+                aria-live="polite"
+              ></div>
+            </section>
+            <div class="selected-song-controls">
+              <section
+                id="selected-song-download-progress"
+                class="selected-song-download-progress"
+                aria-label="Progreso de descarga"
+                hidden
+              >
+                <div class="selected-song-download-progress-heading">
+                  <span id="selected-song-download-label" role="status" aria-live="polite"></span>
+                  <span id="selected-song-download-detail"></span>
+                </div>
+                <div
+                  id="selected-song-download-track"
+                  class="selected-song-download-track is-indeterminate"
+                  role="progressbar"
+                  aria-label="Progreso de descarga"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
+                  <span id="selected-song-download-fill"></span>
+                </div>
+              </section>
+              <audio
+                id="selected-song-audio"
+                class="selected-song-audio"
+                preload="none"
+                hidden
+              ></audio>
+              <button type="button" id="selected-song-play" class="selected-song-play" disabled>
+                <span class="selected-song-play-label">Jugar</span>
+                <img
+                  class="selected-song-play-mark"
+                  src="./img/stepmania-w-favicon.png?v=play-button-w-4-20261125-1"
+                  alt=""
+                  aria-hidden="true"
+                  draggable="false"
+                />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="mb-6 score-compact" hidden aria-label="Score">
+          <h2 class="text-xl font-bold text-text-1 mb-3 text-center">Score</h2>
+          <score-panel id="score-panel"></score-panel>
+        </section>
+      </aside>
+    </div>
+
+    <dialog
+      id="play-options-dialog"
+      class="play-options-dialog"
+      aria-labelledby="play-options-title"
+    >
+      <div class="play-options-content">
+        <header class="play-options-header">
+          <div>
+            <p class="play-options-eyebrow">STEPMania</p>
+            <h2 id="play-options-title">Opciones de juego</h2>
+          </div>
+          <button
+            id="play-options-close"
+            class="play-options-close"
+            type="button"
+            aria-label="Cerrar opciones"
+          >
+            ×
+          </button>
+        </header>
+
+        <fieldset class="play-options-group">
+          <legend>Juego</legend>
+          <div class="play-options-grid">
+            <label class="play-options-choice">
+              <input type="checkbox" name="autoplay" />
+              <span class="play-options-choice-copy">
+                <strong>Autoplay</strong>
+                <small>El juego pulsa las notas automáticamente.</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="play-options-group">
+          <legend>Desplazamiento de las flechas</legend>
+          <div class="play-options-grid" role="group" aria-label="Dirección del desplazamiento">
+            <label class="play-options-choice">
+              <input type="radio" name="scroll-direction" value="up" />
+              <span class="play-options-choice-copy">
+                <strong>
+                  <span class="play-options-scroll-arrow" aria-hidden="true">↑</span>
+                  Subir
+                </strong>
+              </span>
+            </label>
+            <label class="play-options-choice">
+              <input type="radio" name="scroll-direction" value="down" />
+              <span class="play-options-choice-copy">
+                <strong>
+                  <span class="play-options-scroll-arrow" aria-hidden="true">↓</span>
+                  Bajar
+                </strong>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="play-options-group play-options-group-speed">
+          <legend>Velocidad de desplazamiento</legend>
+          <div class="play-options-speed-row">
+            <div class="play-options-mode-switch">
+              <span id="x-mode-label" class="play-options-mode-label">X</span>
+              <label class="play-options-toggle" title="Alternar entre los modos X y C">
+                <input
+                  id="scroll-mode-toggle"
+                  type="checkbox"
+                  name="scroll-mode-toggle"
+                  aria-label="Activar modo C"
+                />
+                <span class="play-options-toggle-track" aria-hidden="true"></span>
+              </label>
+              <span id="c-mode-label" class="play-options-mode-label">C</span>
+            </div>
+
+            <div class="play-options-speed" data-speed-controls="xmod">
+              <div class="play-options-speed-bpm">
+                <span id="x-effective-bpm-label">BPM resultante</span>
+                <output id="x-effective-bpm" aria-label="BPM resultante">—</output>
+              </div>
+              <div class="play-options-speed-heading">
+                <label for="x-speed-input">Multiplicador X</label>
+                <output id="x-speed-output" for="x-speed-input">x2.0</output>
+              </div>
+              <input id="x-speed-input" type="range" min="0.5" max="8" step="0.25" value="2" />
+              <div class="play-options-range-limits">
+                <span>x0.5</span>
+                <span>x8.0</span>
+              </div>
+            </div>
+
+            <div class="play-options-speed" data-speed-controls="cmod" hidden>
+              <div class="play-options-speed-heading">
+                <label for="c-speed-input">Velocidad constante</label>
+                <output id="c-speed-output" for="c-speed-input">C300</output>
+              </div>
+              <input id="c-speed-input" type="range" min="100" max="1000" step="50" value="300" />
+              <div class="play-options-range-limits">
+                <span>C100</span>
+                <span>C1000</span>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="play-options-group">
+          <legend>Flechas</legend>
+          <div class="play-options-grid">
+            <label class="play-options-choice">
+              <input type="radio" name="arrow-skin" value="classic" />
+              <span class="play-options-choice-copy">
+                <strong>Clásicas</strong>
+                <img
+                  class="play-options-sprite-preview"
+                  src="./img/down-note.png?v=down-note-default-20261124-1"
+                  alt=""
+                />
+              </span>
+            </label>
+            <label class="play-options-choice">
+              <input type="radio" name="arrow-skin" value="tomatoes" />
+              <span class="play-options-choice-copy">
+                <strong>Tomates</strong>
+                <img
+                  class="play-options-sprite-preview"
+                  src="./img/down-note-tomatoes.png?v=arrow-tomatoes-20261124-1"
+                  alt=""
+                />
+              </span>
+            </label>
+            <label class="play-options-choice">
+              <input type="radio" name="arrow-skin" value="bunny" />
+              <span class="play-options-choice-copy">
+                <strong>Conejito</strong>
+                <span class="play-options-bunny-preview" aria-hidden="true"></span>
+              </span>
+            </label>
+            <label class="play-options-choice">
+              <input type="radio" name="arrow-skin" value="dropout" />
+              <span class="play-options-choice-copy">
+                <strong>DROP OUT</strong>
+                <img
+                  class="play-options-sprite-preview"
+                  src="./img/down-note-dropout.png?v=dropout-arrow-skin-20261127-1"
+                  alt=""
+                />
+              </span>
+            </label>
+            <label class="play-options-choice">
+              <input type="radio" name="arrow-skin" value="pastel" />
+              <span class="play-options-choice-copy">
+                <strong>Pastel</strong>
+                <img
+                  class="play-options-sprite-preview"
+                  src="./img/down-note-pastel.png?v=pastel-arrow-skin-20261127-1"
+                  alt=""
+                />
+              </span>
+            </label>
+            <label class="play-options-choice">
+              <input type="radio" name="arrow-skin" value="diva" />
+              <span class="play-options-choice-copy">
+                <strong>Diva</strong>
+                <img
+                  class="play-options-sprite-preview"
+                  src="./img/arrow-skin-diva.png?v=diva-arrow-skin-20261212-1"
+                  alt=""
+                />
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="play-options-group">
+          <legend id="lane-skin-title">Carriles</legend>
+          <p id="lane-skin-description" class="play-options-description">
+            Elige el aspecto del bloque de carriles, independientemente del skin de flechas.
+          </p>
+          <div class="play-options-grid">
+            <label class="play-options-choice">
+              <input type="radio" name="lane-skin" value="black" />
+              <span class="play-options-choice-copy">
+                <strong id="lane-skin-black-label">Negros</strong>
+                <span
+                  class="play-options-lanes-preview play-options-lanes-preview--black"
+                  aria-hidden="true"
+                ></span>
+              </span>
+            </label>
+            <label class="play-options-choice">
+              <input type="radio" name="lane-skin" value="dirt" />
+              <span class="play-options-choice-copy">
+                <strong id="lane-skin-dirt-label">Camino de tierra</strong>
+                <img
+                  class="play-options-lanes-preview"
+                  src="./img/lane-dirt-garden.png?v=pastel-arrow-skin-20261127-1"
+                  alt=""
+                />
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="play-options-group">
+          <legend>Fondos</legend>
+          <div class="play-options-grid">
+            <label class="play-options-choice">
+              <input type="checkbox" name="background-images" />
+              <span class="play-options-choice-copy">
+                <strong>Cargar imágenes de fondo</strong>
+                <small>Desactivado, el fondo del escenario será negro.</small>
+              </span>
+            </label>
+          </div>
+          <div class="play-options-opacity">
+            <div class="play-options-speed-heading">
+              <label for="background-opacity-input">Opacidad del fondo</label>
+              <output id="background-opacity-output" for="background-opacity-input">30%</output>
+            </div>
+            <input
+              id="background-opacity-input"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value="30"
+            />
+            <div class="play-options-range-limits">
+              <span>0% · Oculto</span>
+              <span>100% · Visible</span>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="play-options-group">
+          <legend>Pista de notas</legend>
+          <div class="play-options-opacity">
+            <div class="play-options-speed-heading">
+              <label for="highway-opacity-input">Opacidad</label>
+              <output id="highway-opacity-output" for="highway-opacity-input">50%</output>
+            </div>
+            <input id="highway-opacity-input" type="range" min="0" max="100" step="1" value="50" />
+            <div class="play-options-range-limits">
+              <span>0% · Transparente</span>
+              <span>100% · Negro</span>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="play-options-group">
+          <legend id="combo-digit-design-title">Diseño del combo</legend>
+          <p id="combo-digit-design-description" class="play-options-description">
+            Elige el estilo de los números que aparecen durante la partida.
+          </p>
+          <div id="combo-digit-design-options" class="play-options-grid"></div>
+        </fieldset>
+
+        <fieldset class="play-options-group milkdrop-options">
+          <legend>Visualizadores musicales dinámicos</legend>
+          <p class="play-options-description">
+            Elige un diseño Three.js. Al enfocar o seleccionar una tarjeta se muestra una vista
+            previa animada. Solo se ejecuta una vista previa a la vez. Necesita WebGL 2; si el
+            dispositivo no lo admite, se conserva el fondo normal.
+          </p>
+          <p
+            id="music-visualizer-status"
+            class="milkdrop-preview-status"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></p>
+          <div id="milkdrop-mode-options" class="play-options-grid milkdrop-mode-options">
+            <label class="play-options-choice">
+              <input type="radio" name="milkdrop-preset" value="off" />
+              <span class="play-options-choice-copy">
+                <strong>Desactivado</strong>
+                <small>Conserva el fondo actual, sin visualizador.</small>
+              </span>
+            </label>
+            <label class="play-options-choice">
+              <input type="radio" name="milkdrop-preset" value="random" />
+              <span class="play-options-choice-copy">
+                <strong>Aleatorio por canción</strong>
+                <small>Elige un diseño Three.js y lo mantiene durante esa canción.</small>
+              </span>
+            </label>
+          </div>
+          <h3 class="music-visualizer-collection-heading">Three.js</h3>
+          <div id="threejs-theme-grid" class="milkdrop-preset-grid">
+            <label class="milkdrop-preset-card" data-threejs-preview="nebula">
+              <input type="radio" name="milkdrop-preset" value="threejs-nebula" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Nebulosa</strong>
+                <small>Núcleo, espectro y lluvia de partículas</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-nebula" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="warp">
+              <input type="radio" name="milkdrop-preset" value="threejs-warp" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Warp</strong>
+                <small>Túnel de anillos que avanza al ritmo</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-warp" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="horizon">
+              <input type="radio" name="milkdrop-preset" value="threejs-horizon" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Horizonte</strong>
+                <small>Paisaje synthwave de neón</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-horizon" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="soundsystem">
+              <input type="radio" name="milkdrop-preset" value="threejs-soundsystem" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Sound System</strong>
+                <small>Torres de altavoces 3D que bailan</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-soundsystem" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="smoke">
+              <input type="radio" name="milkdrop-preset" value="threejs-smoke" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Humo</strong>
+                <small>Humo de escenario y haces de luz</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-smoke" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="kaleidoscope">
+              <input type="radio" name="milkdrop-preset" value="threejs-kaleidoscope" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Caleidoscopio 3D</strong>
+                <small>Anillos de neón en espejo</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-kaleidoscope" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="paint">
+              <input type="radio" name="milkdrop-preset" value="threejs-paint" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Pintura</strong>
+                <small>Trazos que salpican y se desvanecen</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-paint" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="liquid">
+              <input type="radio" name="milkdrop-preset" value="threejs-liquid" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Líquido</strong>
+                <small>Formas fluidas que se mezclan</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-liquid" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="origins">
+              <input type="radio" name="milkdrop-preset" value="threejs-origins" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Orígenes</strong>
+                <small>Vuelo entre esferas y ondas</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-origins" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="sponge">
+              <input type="radio" name="milkdrop-preset" value="threejs-sponge" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Esponja fractal</strong>
+                <small>Un túnel fractal sin fin</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-sponge" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="crystal">
+              <input type="radio" name="milkdrop-preset" value="threejs-crystal" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Cristal</strong>
+                <small>Fractal plegable con cintas orbitales</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-crystal" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="tangle">
+              <input type="radio" name="milkdrop-preset" value="threejs-tangle" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Enredo</strong>
+                <small>Nudos toroidales en órbita</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-tangle" aria-hidden="true"></span>
+            </label>
+            <label class="milkdrop-preset-card" data-threejs-preview="ocean">
+              <input type="radio" name="milkdrop-preset" value="threejs-ocean" />
+              <span class="milkdrop-preset-card-copy">
+                <strong>Océano</strong>
+                <small>Mar vivo con cielo cambiante</small>
+              </span>
+              <span class="milkdrop-preset-art art-threejs-ocean" aria-hidden="true"></span>
+            </label>
+          </div>
+          <section id="threejs-theme-options" class="threejs-theme-options" hidden>
+            <h4 id="threejs-theme-options-title">Opciones del diseño</h4>
+            <div id="threejs-theme-options-controls" class="threejs-theme-options-controls"></div>
+          </section>
+          <div class="play-options-visualizer-controls milkdrop-controls">
+            <div class="milkdrop-reaction-control">
+              <span id="milkdrop-reaction-label">Reacción del visualizador</span>
+              <div
+                id="milkdrop-reaction-switch"
+                class="milkdrop-reaction-switch"
+                role="radiogroup"
+                aria-labelledby="milkdrop-reaction-label"
+              >
+                <label class="milkdrop-reaction-mode">
+                  <input type="radio" name="milkdrop-reaction" value="music" />
+                  <span id="milkdrop-reaction-music-label" class="play-options-mode-label">
+                    Música
+                  </span>
+                </label>
+                <label class="milkdrop-reaction-mode">
+                  <input type="radio" name="milkdrop-reaction" value="mixed" />
+                  <span id="milkdrop-reaction-mixed-label" class="play-options-mode-label">
+                    Mixto
+                  </span>
+                </label>
+                <label class="milkdrop-reaction-mode">
+                  <input type="radio" name="milkdrop-reaction" value="arrows" />
+                  <span id="milkdrop-reaction-arrows-label" class="play-options-mode-label">
+                    Flechas
+                  </span>
+                </label>
+              </div>
+            </div>
+            <div id="milkdrop-mix-controls" class="milkdrop-mix-controls" hidden>
+              <div class="play-options-opacity">
+                <div class="play-options-speed-heading">
+                  <label id="milkdrop-music-influence-label" for="milkdrop-music-influence">
+                    Influencia de la música
+                  </label>
+                  <output id="milkdrop-music-influence-output" for="milkdrop-music-influence">
+                    100%
+                  </output>
+                </div>
+                <input
+                  id="milkdrop-music-influence"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="100"
+                />
+                <div class="play-options-range-limits">
+                  <span>0%</span>
+                  <span>100%</span>
+                </div>
+              </div>
+              <div class="play-options-opacity">
+                <div class="play-options-speed-heading">
+                  <label id="milkdrop-arrow-influence-label" for="milkdrop-arrow-influence">
+                    Influencia de las flechas
+                  </label>
+                  <output id="milkdrop-arrow-influence-output" for="milkdrop-arrow-influence">
+                    50%
+                  </output>
+                </div>
+                <input
+                  id="milkdrop-arrow-influence"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="50"
+                />
+                <div class="play-options-range-limits">
+                  <span>0%</span>
+                  <span>100%</span>
+                </div>
+              </div>
+            </div>
+            <div class="play-options-opacity">
+              <div class="play-options-speed-heading">
+                <label for="milkdrop-intensity">Intensidad</label>
+                <output id="milkdrop-intensity-output" for="milkdrop-intensity">80%</output>
+              </div>
+              <input id="milkdrop-intensity" type="range" min="0" max="100" step="1" value="80" />
+              <div class="play-options-range-limits">
+                <span>0%</span>
+                <span>100%</span>
+              </div>
+            </div>
+            <div class="play-options-opacity">
+              <div class="play-options-speed-heading">
+                <label for="milkdrop-background-dim">Oscurecer fondo</label>
+                <output id="milkdrop-background-dim-output" for="milkdrop-background-dim">
+                  35%
+                </output>
+              </div>
+              <input
+                id="milkdrop-background-dim"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="35"
+              />
+              <div class="play-options-range-limits">
+                <span>0%</span>
+                <span>100%</span>
+              </div>
+            </div>
+            <div class="play-options-opacity">
+              <div class="play-options-speed-heading">
+                <label for="milkdrop-scale">Tamaño del visualizador</label>
+                <output id="milkdrop-scale-output" for="milkdrop-scale">100%</output>
+              </div>
+              <input id="milkdrop-scale" type="range" min="60" max="100" step="5" value="100" />
+              <div class="play-options-range-limits">
+                <span>Menor</span>
+                <span>Pantalla completa</span>
+              </div>
+            </div>
+            <label class="play-options-blend" for="milkdrop-quality">
+              <span>Calidad</span>
+              <select id="milkdrop-quality">
+                <option value="low">Baja</option>
+                <option value="medium">Media</option>
+                <option value="high">Alta</option>
+              </select>
+            </label>
+            <label class="play-options-blend" for="milkdrop-fps">
+              <span>Límite de fotogramas</span>
+              <select id="milkdrop-fps">
+                <option value="30">30 FPS</option>
+                <option value="60">60 FPS</option>
+              </select>
+            </label>
+            <p class="play-options-description">
+              <span id="milkdrop-reaction-description">
+                El modo mixto combina la música y las notas del chart. Ajusta la influencia de cada
+                una.
+              </span>
+              Durante la partida, Three.js se limita a 30 FPS y a un máximo de 1× de resolución para
+              dar más margen al juego.
+            </p>
+            <label class="play-options-choice milkdrop-flash-choice">
+              <input id="milkdrop-reduce-flashes" type="checkbox" />
+              <span class="play-options-choice-copy">
+                <strong>Reducir destellos</strong>
+                <small>Suaviza transiciones y limita la animación a 30 FPS.</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <p class="play-options-note">Los cambios se guardan automáticamente.</p>
+      </div>
+    </dialog>
+
+    <!-- Chart dialog for a zenius= link. It sits above the later scripts so
+         those cannot hold the difficulty choices off the screen. -->
+    <loading-overlay id="loading-overlay"></loading-overlay>
+
+    <!-- Non-module scripts that need to be loaded first (global utilities) -->
+    <script src="./proxy.js?v=song-download-progress-20261212-1"></script>
+    <!-- Song menu only. The play engine, library, and JSZip load on demand. -->
+    <script type="module" src="./js/main.js?v=game-bg-artwork-panel-20261212-1"></script>
+    <game-over-modal id="game-over-modal"></game-over-modal>
+    <sm-settings-sheet id="settings-sheet"></sm-settings-sheet>
+
+</body>
+</html>
