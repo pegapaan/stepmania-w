@@ -912,7 +912,7 @@ export function displayZeniusFavoritesGrid(browser) {
   releaseSongTitleObservers(gridEl);
   gridEl.innerHTML = '';
   browser.shadowRoot.getElementById('breadcrumb').innerHTML =
-    '<button type="button" class="breadcrumb-item" data-path="">🏠 Home</button>';
+    '<button type="button" class="breadcrumb-item" data-path="">Home</button>';
 
   if (favs.length === 0) {
     browser.shadowRoot.getElementById('content-grid').innerHTML = `
