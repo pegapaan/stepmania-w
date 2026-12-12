@@ -1,0 +1,67 @@
+/* StepMania W interface colors. Kept local so the game works as a standalone site. */
+:root {
+  --surface-0: #fafafa;
+  --surface-1: #ffffff;
+  --surface-2: #f0eee8;
+  --hairline: #e5e5e0;
+  --hairline-strong: #c8c8c0;
+  --hairline-accent: rgba(26, 115, 232, 0.32);
+  --text-1: #1a1a1a;
+  --text-2: #555555;
+  --text-3: #6c6c6c;
+  --text-on-accent: #ffffff;
+  --accent-primary: #1a73e8;
+  --accent-primary-hover: #1558b8;
+  --accent-primary-soft: #e8f0fe;
+  --accent-primary-bg: #1a73e8;
+  --accent-primary-bg-hover: #1558b8;
+  --pure-black: #000000;
+  --pure-white: #ffffff;
+  --danger: #d93025;
+  --success: #188038;
+  --warning: #f29900;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Verdana, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --surface-0: #0e1217;
+    --surface-1: #161b22;
+    --surface-2: #1f262f;
+    --hairline: #2a3138;
+    --hairline-strong: #3a434b;
+    --hairline-accent: rgba(96, 165, 250, 0.4);
+    --text-1: #e6edf3;
+    --text-2: #aab1b9;
+    --text-3: #8b949e;
+    --accent-primary: #4f8cff;
+    --accent-primary-hover: #75a5ff;
+    --accent-primary-soft: #1a2740;
+    --accent-primary-bg: #3370e3;
+    --accent-primary-bg-hover: #75a5ff;
+    --danger: #f85149;
+    --success: #3fb950;
+    --warning: #d29922;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface-0: #0e1217;
+  --surface-1: #161b22;
+  --surface-2: #1f262f;
+  --hairline: #2a3138;
+  --hairline-strong: #3a434b;
+  --hairline-accent: rgba(96, 165, 250, 0.4);
+  --text-1: #e6edf3;
+  --text-2: #aab1b9;
+  --text-3: #8b949e;
+  --accent-primary: #4f8cff;
+  --accent-primary-hover: #75a5ff;
+  --accent-primary-soft: #1a2740;
+  --accent-primary-bg: #3370e3;
+  --accent-primary-bg-hover: #75a5ff;
+  --danger: #f85149;
+  --success: #3fb950;
+  --warning: #d29922;
+}
