@@ -1,0 +1,83 @@
+/* StepMania component — DIFFICULTY SELECTOR. Custom <difficulty-selector>
+   element with a styled <select>. Loaded into shadow roots via
+   adoptedStyleSheets in stepmania/js/sharedStyles.js.
+
+   The select's chrome is brand-neutral; per-option DIFFICULTY colors are
+   applied inline by the component and follow the canonical StepMania
+   palette (preserved). */
+
+/* ==========================================
+   DIFFICULTY SELECTOR COMPONENT
+   ========================================== */
+
+difficulty-selector {
+  display: inline-flex;
+  align-items: center;
+}
+
+.difficulty-selector.hidden {
+  display: none;
+}
+
+/* Visually hide the label while keeping it discoverable by screen readers.
+   The select itself carries `aria-label="Difficulty"`, but the <label>
+   stays in the DOM so form-label semantics aren't lost. */
+.difficulty-label.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.difficulty-select {
+  display: flex;
+  padding: 0.5rem 1.5rem;
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--text-on-accent);
+  background: color-mix(in srgb, var(--accent-primary) 62%, var(--pure-black));
+  border: 2px solid var(--hairline-accent);
+  border-radius: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  outline: none;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: fit-content;
+}
+
+@media (max-width: 768px) {
+  .difficulty-select {
+    padding: 0.25rem 0.75rem;
+    font-size: 12px;
+    height: 2rem;
+  }
+}
+
+.difficulty-select:hover {
+  background: color-mix(in srgb, var(--accent-primary) 78%, var(--pure-black));
+  border-color: var(--accent-primary);
+}
+
+.difficulty-select:focus-visible {
+  outline: 2px solid var(--warning);
+  outline-offset: 2px;
+  border-color: var(--accent-primary);
+}
+
+.difficulty-select option {
+  background: var(--surface-1);
+  color: var(--text-1);
+  padding: 0.5rem;
+}
+
+.difficulty-select option:hover {
+  background: var(--surface-2);
+}
